@@ -16,6 +16,7 @@ if [ -f "$ROOT_DIR/.env" ]; then
 fi
 . "$VARIANT_DIR/.env"
 set +a
+. "$ROOT_DIR/alpine-version.sh"
 
 REPOSITORY="${REPOSITORY:-${DOCKERHUB_USERNAME:-}}"
 IMAGE="${IMAGE:-php}"
@@ -26,10 +27,10 @@ if [ -z "$REPOSITORY" ] || [ -z "$IMAGE" ]; then
 fi
 
 echo "==> Building base image $IMAGE:$TAG..."
-docker build --platform=linux/amd64 --target base -t "$IMAGE:$TAG" "$VARIANT_DIR"
+docker build $(alpine_build_arg "$TAG") --platform=linux/amd64 --target base -t "$IMAGE:$TAG" "$VARIANT_DIR"
 
 echo "==> Building headless image $IMAGE:$TAG-headless..."
-docker build --platform=linux/amd64 --target headless -t "$IMAGE:$TAG-headless" "$VARIANT_DIR"
+docker build $(alpine_build_arg "$TAG") --platform=linux/amd64 --target headless -t "$IMAGE:$TAG-headless" "$VARIANT_DIR"
 
 echo "==> Running automated tests for $IMAGE:$TAG before pushing..."
 if ! "$ROOT_DIR/tests/test-images.sh" "php$TAG" "$IMAGE:$TAG"; then

@@ -11,6 +11,7 @@ PASSED=0
 FAILED=0
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+. "$ROOT_DIR/alpine-version.sh"
 
 pass() {
     printf "${GREEN}  ✓ %s${NC}\n" "$1"
@@ -140,7 +141,7 @@ test_variant() {
             return 1
         fi
         printf "  Building image %s...\n" "$IMAGE_TAG"
-        if docker build --platform=linux/amd64 -t "$IMAGE_TAG" "$VARIANT_DIR" >/tmp/build-${VARIANT}.log 2>&1; then
+        if docker build $(alpine_build_arg "$VARIANT") --platform=linux/amd64 -t "$IMAGE_TAG" "$VARIANT_DIR" >/tmp/build-${VARIANT}.log 2>&1; then
             pass "Docker build succeeded for ${VARIANT}"
         else
             fail "Docker build failed for ${VARIANT} (see /tmp/build-${VARIANT}.log)"

@@ -1,5 +1,6 @@
-# Stage 1: Runtime base image
-FROM alpine:3.23 AS base
+# Stage 1: Runtime base image (Alpine release is set in ../alpine-versions.env)
+ARG ALPINE_VERSION=3.24
+FROM alpine:${ALPINE_VERSION} AS base
 
 COPY --from=composer:latest /usr/bin/composer /usr/local/bin/composer
 
