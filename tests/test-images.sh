@@ -72,7 +72,7 @@ get_extra_extensions() {
 
 is_modern_variant() {
     case "$1" in
-        8.3|8.4|8.5) return 0 ;;
+        8.3|8.4|8.5|8.6) return 0 ;;
         *) return 1 ;;
     esac
 }
@@ -292,9 +292,9 @@ test_variant() {
             ;;
     esac
 
-    # 8. Test PHP-FPM /ping and /status endpoints (allowed from 127.0.0.1 inside container on 8.2, 8.4, 8.5)
+    # 8. Test PHP-FPM /ping and /status endpoints (allowed from 127.0.0.1 inside container on 8.2, 8.4, 8.5, 8.6)
     case "$PHP_VER" in
-        8.2|8.4|8.5)
+        8.2|8.4|8.5|8.6)
             PING_BODY=$(docker exec "$CONTAINER_NAME" curl -s "http://127.0.0.1/ping" || true)
             assert_contains "$PING_BODY" "pong" "GET /ping (internal 127.0.0.1) returns 'pong'"
 
@@ -377,6 +377,7 @@ case "$TARGET" in
         test_variant "php8.3" 18085 ""
         test_variant "php8.4" 18086 ""
         test_variant "php8.5" 18087 ""
+        test_variant "php8.6" 18088 ""
         ;;
     modern)
         test_variant "php8.3" 18080 ""
@@ -391,6 +392,9 @@ case "$TARGET" in
         ;;
     8.5)
         test_variant "php8.5" 18080 ""
+        ;;
+    8.6)
+        test_variant "php8.6" 18080 ""
         ;;
     *)
         test_variant "$TARGET" 18080 "$EXISTING_IMAGE"

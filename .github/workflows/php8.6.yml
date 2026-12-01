@@ -1,0 +1,28 @@
+name: PHP 8.6
+
+on:
+  push:
+    branches: [ "master" ]
+    paths:
+      - 'php8.6/**'
+      - 'tests/**'
+      - 'build.sh'
+      - '.github/workflows/php8.6.yml'
+      - '.github/workflows/_build-version.yml'
+  pull_request:
+    branches: [ "master" ]
+    paths:
+      - 'php8.6/**'
+      - 'tests/**'
+      - 'build.sh'
+      - '.github/workflows/php8.6.yml'
+      - '.github/workflows/_build-version.yml'
+  workflow_dispatch:
+
+jobs:
+  php86:
+    uses: ./.github/workflows/_build-version.yml
+    with:
+      version: "8.6"
+      event_type: ${{ github.event_name }}
+    secrets: inherit

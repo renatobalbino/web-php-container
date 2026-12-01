@@ -16,12 +16,13 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'PHP version to build (all, 8.5, 8.4, 8.3, 8.2, 8.1, 8.0, 7.4, 7.3)'
+        description: 'PHP version to build (all, 8.6, 8.5, 8.4, 8.3, 8.2, 8.1, 8.0, 7.4, 7.3)'
         required: false
         default: 'all'
         type: choice
         options:
           - all
+          - "8.6"
           - "8.5"
           - "8.4"
           - "8.3"
@@ -50,6 +51,7 @@ jobs:
           - "8.3"
           - "8.4"
           - "8.5"
+          - "8.6"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
