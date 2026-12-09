@@ -44,7 +44,7 @@ docker exec app wget -qO- http://127.0.0.1/status   # PHP-FPM metrics (OpenMetri
 Every Dockerfile in the repository is **multi-architecture aware**: `boostrap.sh` selects the correct s6-overlay tarball from `uname -m` (`x86_64` → `amd64`, `aarch64`/`arm64` → `aarch64`), and all other components (Alpine packages, Nginx compiled from source, Composer) are architecture-neutral at build time.
 
 - **Native build on Apple Silicon / ARM servers:** `docker build --platform linux/arm64 --target base -t php:8.5 php8.5/`
-- **Published tags** are built for `linux/amd64`. On Apple Silicon they run through emulation (`docker run --platform linux/amd64 ...`) — build locally with `--platform linux/arm64` for native speed and to avoid emulation quirks.
+- **Published tags** of `8.0` – `8.6` are **multi-arch manifests** (`linux/amd64` + `linux/arm64`): `docker pull` picks the right one automatically, so Apple Silicon and ARM servers run natively. The `7.3`, `7.4` and `latest` (`php/`) tags are still published as `linux/amd64` only (use `--platform linux/amd64` under emulation, or build locally with `--platform linux/arm64`).
 - Earlier versions hard-coded the amd64 s6-overlay and failed to start on ARM; this was fixed in all variants (`php`, `7.3` … `8.6`). The amd64 path is unchanged.
 
 ---

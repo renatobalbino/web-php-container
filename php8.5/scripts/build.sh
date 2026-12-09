@@ -44,9 +44,24 @@ if ! "$ROOT_DIR/tests/test-images.sh" "php$TAG-headless" "$IMAGE:$TAG-headless";
     exit 1
 fi
 
-echo "✅ Testes aprovados! Enviando $REPOSITORY/$IMAGE:$TAG e $TAG-headless para o Docker Hub..."
-docker tag "$IMAGE:$TAG" "$REPOSITORY/$IMAGE:$TAG"
-docker tag "$IMAGE:$TAG-headless" "$REPOSITORY/$IMAGE:$TAG-headless"
+# 2. Build Multi-Arch e Push direto para o Docker Hub
+echo "✅ Testes aprovados! Construindo e enviando imagens Multi-Arch (amd64 + arm64)..."
 
-docker push "$REPOSITORY/$IMAGE:$TAG"
-docker push "$REPOSITORY/$IMAGE:$TAG-headless"
+# Multi-platform builds need a docker-container builder (the default "docker" driver can't do it)
+BUILDER="${BUILDX_BUILDER:-multiarch-builder}"
+if ! docker buildx inspect "$BUILDER" >/dev/null 2>&1; then
+    echo "==> Creating buildx builder '$BUILDER' (docker-container driver)..."
+    docker buildx create --name "$BUILDER" --driver docker-container >/dev/null
+fi
+
+docker buildx build --builder "$BUILDER" $(alpine_build_arg "$TAG") \
+  --platform linux/amd64,linux/arm64 \
+  --target base \
+  -t "$REPOSITORY/$IMAGE:$TAG" \
+  --push "$VARIANT_DIR"
+
+docker buildx build --builder "$BUILDER" $(alpine_build_arg "$TAG") \
+  --platform linux/amd64,linux/arm64 \
+  --target headless \
+  -t "$REPOSITORY/$IMAGE:$TAG-headless" \
+  --push "$VARIANT_DIR"
