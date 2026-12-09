@@ -9,10 +9,67 @@
 [![PHP 8.0](https://github.com/renatobalbino/web-php-container/actions/workflows/php8.0.yml/badge.svg)](https://github.com/renatobalbino/web-php-container/actions/workflows/php8.0.yml)
 [![PHP 7.4](https://github.com/renatobalbino/web-php-container/actions/workflows/php7.4.yml/badge.svg)](https://github.com/renatobalbino/web-php-container/actions/workflows/php7.4.yml)
 [![PHP 7.3](https://github.com/renatobalbino/web-php-container/actions/workflows/php7.3.yml/badge.svg)](https://github.com/renatobalbino/web-php-container/actions/workflows/php7.3.yml)
-![Alpine Linux](https://img.shields.io/badge/Alpine_Linux-3.12%20to%203.23-0D597F?logo=alpinelinux)
+![Alpine Linux](https://img.shields.io/badge/Alpine_Linux-3.12%20to%203.24%20%7C%20edge-0D597F?logo=alpinelinux)
 ![Hardened](https://img.shields.io/badge/security-apk%20purged%20at%20runtime-blue?logo=linux)
+![Architectures](https://img.shields.io/badge/arch-amd64%20%7C%20arm64%20(Apple%20Silicon)-informational?logo=docker)
 
 Production-ready, hardened, and optimized Docker images for PHP applications (Laravel / Lumen / Octane / generic PHP), based on **Alpine Linux** with **native Alpine PHP packages (`apk`)** across all versions, **Nginx Mainline**, **Composer 2**, multi-stage build patterns, on-demand extension & Octane installation helpers (`install-php-extensions`, `octane-install`, `install-headless`), and process management via **s6-overlay**.
+
+---
+
+## ⚡ Quick Start
+
+```bash
+# Serve the current directory (document root: /var/www/html/public)
+docker run -d --name app -p 8000:80 -v "$(pwd)":/var/www/html renatobalbino/php:8.4
+
+# Health check endpoints (only reachable from inside the container: 127.0.0.1 / ::1)
+docker exec app wget -qO- http://127.0.0.1/ping     # -> pong
+docker exec app wget -qO- http://127.0.0.1/status   # PHP-FPM metrics (OpenMetrics)
+```
+
+| Item | Value |
+| :--- | :--- |
+| Exposed port | `80` (Nginx → PHP-FPM on `127.0.0.1:9000`; Octane proxy target is `8000`) |
+| Document root | `/var/www/html/public` (a default `phpinfo()` page is shipped for smoke tests) |
+| Entrypoint | `/init` (s6-overlay supervises `nginx` and `php-fpm`; `CMD` is empty) |
+| Processes | `nginx` (runs as the unprivileged `nginx` user), `php-fpmXX` |
+| Logs | Everything goes to `stdout`/`stderr`: PHP-FPM access log as JSON, PHP errors, slowlog and Nginx logs → `docker logs` |
+| Composer | `composer` 2.x available in `/usr/local/bin` |
+
+---
+
+## 🖥️ Architectures (amd64 & Apple Silicon / arm64)
+
+Every Dockerfile in the repository is **multi-architecture aware**: `boostrap.sh` selects the correct s6-overlay tarball from `uname -m` (`x86_64` → `amd64`, `aarch64`/`arm64` → `aarch64`), and all other components (Alpine packages, Nginx compiled from source, Composer) are architecture-neutral at build time.
+
+- **Native build on Apple Silicon / ARM servers:** `docker build --platform linux/arm64 --target base -t php:8.5 php8.5/`
+- **Published tags** are built for `linux/amd64`. On Apple Silicon they run through emulation (`docker run --platform linux/amd64 ...`) — build locally with `--platform linux/arm64` for native speed and to avoid emulation quirks.
+- Earlier versions hard-coded the amd64 s6-overlay and failed to start on ARM; this was fixed in all variants (`php`, `7.3` … `8.6`). The amd64 path is unchanged.
+
+---
+
+## 🔐 Security & Runtime Defaults
+
+- **Nginx** 1.31.9 mainline compiled from source, `server_tokens off`, runs as the `nginx` user with writable temp dirs ensured at startup, `client_max_body_size 10m`, gzip on.
+- **Security headers:** `X-Frame-Options`, `X-Content-Type-Options`, `Content-Security-Policy`, `Referrer-Policy`, `X-Permitted-Cross-Domain-Policies`, `X-XSS-Protection`.
+- **PHP hardening (`php.ini`):** `expose_php = Off`, `display_errors = Off`, `disable_functions = exec,passthru,shell_exec,system,parse_ini_file,show_source`, `memory_limit = 128M`, `max_execution_time = 60`, OPcache enabled.
+- **`/ping` and `/status`** accept only `127.0.0.1` and `::1` (IPv4 + IPv6 loopback); everything else is denied.
+- **PHP-FPM pool:** dynamic, `pm.max_children = 50`, `request_terminate_timeout = 30s`, `clear_env = no` (container environment variables are visible to PHP).
+- **No package manager at runtime:** `apk` is purged on container start (see helpers below).
+
+### Customizing configuration
+
+Replace or extend the defaults by mounting files (replace `XX` with the PHP version without the dot, e.g. `84`):
+
+```bash
+docker run -d -p 8000:80 \
+  -v "$(pwd)/my-php.ini":/etc/phpXX/conf.d/99-custom.ini:ro \
+  -v "$(pwd)/nginx.conf":/etc/nginx/nginx.conf:ro \
+  renatobalbino/php:8.4
+```
+
+Or bake them into your own image with `COPY`. PHP-FPM pool settings live in `/etc/phpXX/php-fpm.d/www.conf`.
 
 ---
 
@@ -25,7 +82,7 @@ Production-ready, hardened, and optimized Docker images for PHP applications (La
 | Variant | Directory | Alpine Base | Image Tags | GitHub Build Status | Test Suite | Description |
 | :--- | :--- | :--- | :--- | :---: | :---: | :--- |
 | **PHP 8.6** | `php8.6/` | `alpine:edge` (+`testing`) | `renatobalbino/php:8.6`<br>`renatobalbino/php:8.6-headless` | [![PHP 8.6](https://github.com/renatobalbino/web-php-container/actions/workflows/php8.6.yml/badge.svg)](https://github.com/renatobalbino/web-php-container/actions/workflows/php8.6.yml) | ![Tests](https://img.shields.io/badge/tests-51%20passed-brightgreen) | PHP 8.6.0 from Alpine `edge/testing` apk packages + Nginx + Redis + `install-headless` + `octane-install` (~320 MB base / ~681 MB headless) |
-| **PHP 8.5** | `php8.5/` | `alpine:3.24` | `renatobalbino/php:8.5`<br>`renatobalbino/php:8.5-headless` | [![PHP 8.5](https://github.com/renatobalbino/web-php-container/actions/workflows/php8.5.yml/badge.svg)](https://github.com/renatobalbino/web-php-container/actions/workflows/php8.5.yml) | ![Tests](https://img.shields.io/badge/tests-51%20passed-brightgreen) | PHP 8.5.12 + Nginx + Redis + `install-headless` + `octane-install` (~236 MB base / ~592 MB headless) |
+| **PHP 8.5** | `php8.5/` | `alpine:3.24` | `renatobalbino/php:8.5`<br>`renatobalbino/php:8.5-headless` | [![PHP 8.5](https://github.com/renatobalbino/web-php-container/actions/workflows/php8.5.yml/badge.svg)](https://github.com/renatobalbino/web-php-container/actions/workflows/php8.5.yml) | ![Tests](https://img.shields.io/badge/tests-51%20passed-brightgreen) | PHP 8.5.13 + Nginx + Redis + `install-headless` + `octane-install` (~236 MB base / ~592 MB headless) |
 | **PHP 8.4** | `php8.4/` | `alpine:3.24` | `renatobalbino/php:8.4`<br>`renatobalbino/php:8.4-headless` | [![PHP 8.4](https://github.com/renatobalbino/web-php-container/actions/workflows/php8.4.yml/badge.svg)](https://github.com/renatobalbino/web-php-container/actions/workflows/php8.4.yml) | ![Tests](https://img.shields.io/badge/tests-51%20passed-brightgreen) | PHP 8.4.27 + Nginx + Redis + `install-headless` + `octane-install` (~192 MB base / ~600 MB headless) |
 | **PHP 8.3** | `php8.3/` | `alpine:3.24` | `renatobalbino/php:8.3`<br>`renatobalbino/php:8.3-headless` | [![PHP 8.3](https://github.com/renatobalbino/web-php-container/actions/workflows/php8.3.yml/badge.svg)](https://github.com/renatobalbino/web-php-container/actions/workflows/php8.3.yml) | ![Tests](https://img.shields.io/badge/tests-48%20passed-brightgreen) | PHP 8.3.36 + Nginx + Redis + `install-headless` + `octane-install` (~187 MB base / ~596 MB headless) |
 | **PHP 8.2** | `php8.2/` | `alpine:3.22` | `renatobalbino/php:8.2`<br>`renatobalbino/php:8.2-headless` | [![PHP 8.2](https://github.com/renatobalbino/web-php-container/actions/workflows/php8.2.yml/badge.svg)](https://github.com/renatobalbino/web-php-container/actions/workflows/php8.2.yml) | ![Tests](https://img.shields.io/badge/tests-32%20passed-brightgreen) | PHP 8.2.35 + Nginx + Redis + `install-headless` + Composer 2 (~157 MB base / ~567 MB headless) |
@@ -61,7 +118,7 @@ All images (`7.3` through `8.6`) provide the following utilities in `/usr/local/
 - **Runtime Hardening (`s6-overlay` `cont-init.d`):** All images (`7.3`, `7.4`, `8.0`, `8.1`, `8.2`, `8.3`, `8.4`, `8.5`, `8.6`) automatically purge `apk-tools` and remove `/sbin/apk`, `/usr/sbin/apk`, `/etc/apk`, `/lib/apk`, `/usr/share/apk`, and `/var/cache/apk` during container startup (`/etc/cont-init.d/00-remove-apk.sh`). This allows developers to run `install-php-extensions`, `octane-install`, or `apk add` during `docker build`, while ensuring running pods do not have the `apk` binary available.
 
 ### Examples of extensions supported by `install-php-extensions`:
-- **Oracle (`oci8` and `pdo_oci`):** Automatically downloads and configures Oracle Instant Client in `/opt/oracle/instantclient` and compiles the version-matched `oci8` extension (`oci8-2.2.0` on PHP 7.x, `oci8-3.0.1` on PHP 8.0, `oci8-3.2.1` on PHP 8.1/8.2, and latest `oci8` on PHP 8.3/8.4/8.5):
+- **Oracle (`oci8` and `pdo_oci`):** Automatically downloads and configures Oracle Instant Client in `/opt/oracle/instantclient` and compiles the version-matched `oci8` extension (`oci8-2.2.0` on PHP 7.x, `oci8-3.0.1` on PHP 8.0, `oci8-3.2.1` on PHP 8.1/8.2, and latest `oci8` on PHP 8.3 – 8.6):
   ```dockerfile
   RUN install-php-extensions oci8
   # or with PDO_OCI:
@@ -77,7 +134,7 @@ All images (`7.3` through `8.6`) provide the following utilities in `/usr/local/
 
 ## 🏔️ Alpine base versions
 
-The Alpine release of every image is defined in one place: [`alpine-versions.env`](alpine-versions.env) (`ALPINE_8_3=3.24`, ...). The build/test scripts pass it to Docker as `--build-arg ALPINE_VERSION=...`; the `ARG ALPINE_VERSION=` default in each Dockerfile is only a fallback for a plain `docker build`.
+The Alpine release of every image is defined in one place: [`alpine-versions.env`](https://github.com/renatobalbino/web-php-container/blob/master/alpine-versions.env) (`ALPINE_8_3=3.24`, ...). The build/test scripts pass it to Docker as `--build-arg ALPINE_VERSION=...`; the `ARG ALPINE_VERSION=` default in each Dockerfile is only a fallback for a plain `docker build`.
 
 A single value for all images is not possible: Alpine ships only a few `phpXX` packages per release (e.g. `php81` ends at 3.19, `php82` at 3.22, `php83+` is in 3.24), so each PHP version is pinned to the newest Alpine that still packages it. To bump one, edit its line, run `./tests/test-images.sh <version>`, and update the Dockerfile fallback. 7.3, 8.0 and 8.1 are already on the last Alpine that has their packages, so they cannot be updated further.
 
@@ -232,16 +289,17 @@ docker run -d -p 8000:80 -v $(pwd):/var/www/html renatobalbino/php:8.4
 
 ## ➕ Creating a New Version in the Future
 
-1. Duplicate the latest version directory (e.g., `cp -r php8.5 php8.6`).
-2. Edit `php8.6/.env` to update the `TAG` variable (e.g., `TAG=8.6`).
-3. Update `php8.6/Dockerfile` and `php8.6/config/boostrap.sh` with the target Alpine package version (`PHP_VERSION=86`).
-4. Run `./tests/test-images.sh php8.6` to validate locally or `./build.sh 8.6` to test and push.
+1. Duplicate the latest version directory (e.g., `cp -r php8.6 php8.7`) — this keeps both `uploads/s6-overlay-amd64.tar.gz` and `uploads/s6-overlay-aarch64.tar.gz`, which are required for amd64 **and** arm64 builds.
+2. Edit `php8.7/.env` to update the `TAG` variable (e.g., `TAG=8.7`).
+3. Update `php8.7/Dockerfile` (`/etc/services.d/php-fpm87`, `/etc/php87/`) and `php8.7/config/boostrap.sh` (`PHP_VERSION=87`) with the target Alpine package version.
+4. Add the Alpine release to `alpine-versions.env` (`ALPINE_8_7=...`) and a workflow in `.github/workflows/`.
+5. Run `./tests/test-images.sh 8.7` to validate locally or `./build.sh 8.7` to test and push.
 
 ---
 
 ## ⚠️ PHP 8.6 notes (Alpine edge/testing)
 
-PHP 8.6.0 (released 2026-11-19) is packaged by Alpine only in `edge/testing` (stable 3.23/3.24 has no `php86` package yet). `php8.6/` therefore uses `alpine:edge` with the `edge/testing` repository enabled in `php8.6/config/boostrap.sh`, and installs the regular `php86-*` apk packages (same layout as `php8.5/`).
+PHP 8.6 (released 2026-11-19) is packaged by Alpine only in `edge/testing` (stable 3.23/3.24 has no `php86` package yet). `php8.6/` therefore uses `alpine:edge` with the `edge/testing` repository enabled in `php8.6/config/boostrap.sh`, and installs the regular `php86-*` apk packages (same layout as `php8.5/`).
 
 - `php86-pecl-redis` is currently `6.4.0_rc2` (a release candidate).
 - Packages come from a rolling, unstable repository, so rebuilds may pick up newer `php86` revisions.
