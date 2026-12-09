@@ -14,6 +14,7 @@ RUN chmod +x /usr/local/bin/install-php-extensions /usr/local/bin/docker-php-ext
 
 COPY /config/boostrap.sh \
     /uploads/s6-overlay-amd64.tar.gz \
+    /uploads/s6-overlay-aarch64.tar.gz \
     /config/www.conf \
     /config/nginx.conf \
     /config/install-nginx \

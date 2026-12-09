@@ -2,7 +2,13 @@
 
 PHP_VERSION=82
 
-gunzip -c /tmp/s6-overlay-amd64.tar.gz | tar -xf - -C /
+# s6-overlay: pick the tarball matching the build architecture (amd64 or Apple Silicon/arm64)
+case "$(uname -m)" in
+    x86_64)          S6_ARCH=amd64 ;;
+    aarch64|arm64)   S6_ARCH=aarch64 ;;
+    *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;;
+esac
+gunzip -c /tmp/s6-overlay-$S6_ARCH.tar.gz | tar -xf - -C /
 
 #Essentials
 apk upgrade --update-cache --available
@@ -59,4 +65,4 @@ EOF
 chmod 755 /etc/cont-init.d/00-remove-apk.sh
 
 #rm -r /tmp/*
-rm /tmp/s6-overlay-amd64.tar.gz
+rm /tmp/s6-overlay-*.tar.gz

@@ -1,7 +1,13 @@
 #!bin/sh
 
 PHP_VERSION=7
-gunzip -c /tmp/s6-overlay-amd64.tar.gz | tar -xf - -C /
+# s6-overlay: pick the tarball matching the build architecture (amd64 or Apple Silicon/arm64)
+case "$(uname -m)" in
+    x86_64)          S6_ARCH=amd64 ;;
+    aarch64|arm64)   S6_ARCH=aarch64 ;;
+    *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;;
+esac
+gunzip -c /tmp/s6-overlay-$S6_ARCH.tar.gz | tar -xf - -C /
 
 #Essentials
 # sed -i -e 's/v[[:digit:]]\..*\//edge\//g' /etc/apk/repositories
